@@ -9,11 +9,11 @@ This extension adds a single instruction, <<YFENCE_RVK>>, which orders explicit 
 
 {cheri_priv_crg_ext} offers Use-After-Reallocation protection for CHERI systems.
 
-Stronger Use-After-Free schemes are available, for example:
+Stronger Use-After-Free schemes are available, listed in publication order:
 
-* https://arxiv.org/abs/2609.11590[`CHERI-D Reincarnate`].
-* https://arxiv.org/abs/2602.09131[`PICASSO`].
+* https://www.usenix.org/conference/usenixsecurity26/presentation/guelmez[`PICASSO`].
 * https://arxiv.org/html/2608.26353v1[`FRESCO`].
+* https://arxiv.org/abs/2609.11590[`CHERI-D Reincarnate`].
 
 All are still in research, and all share a single common property, of conditionally authorizing data memory accesses by an additional implicit memory load.
 
