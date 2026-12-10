@@ -103,6 +103,8 @@ Another possible mitigation is to broadcast authorized (i.e. revocable) stores q
 
 ====
 
+It is legal for a multi-hart implementation to use an implementation defined mechanism to precisely synchronize remote harts when <<YFENCE_RVK>> is issued.
+
 [#yfence_rvk_recommended]
 === Recommended code sequence
 
