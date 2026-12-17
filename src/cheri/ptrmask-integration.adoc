@@ -10,6 +10,59 @@ Pointer masking is enabled when PMM{ne}0 and applies to data memory access but n
 
 NOTE:  The "ignore" transformation has a dependency on the current virtual memory translation scheme, i.e. `satp.MODE`.
 
+=== Capability Pointer Masking Mode (capability PMM) Field
+
+Every capability has a 2-bit _capability PMM_ field, see <<cap_encoding_xlen64_field_table>>, which records the active PMLEN at the time that the bounds of the capability were set, or at the time that its address was first changed or it was first built by <<CBLD>>, while pointer masking was enabled. It uses the same encoding as the (CSR) PMM field in the `xenvcfg`/`mseccfg` CSRs.
+
+.Encoding of the capability PMM field
+[#table_pmm_encoding,width="50%",options=header,cols="^1,3"]
+|===
+| PMM | Recorded PMLEN
+| 0 | 0, pointer masking was disabled
+| 1 | _Reserved_
+| 2 | 7
+| 3 | 16
+|===
+
+The _current PMM_ is the value of the CSR PMM field which applies to the current data memory access privilege mode and virtualization mode.
+A capability has _infinite bounds_ if its decoded bounds cover the entire address space, which includes the <<root-cap,Root Capabilities>>.
+
+A capability's PMM _mismatches_ if its capability PMM field is non-zero, is not equal to the current PMM, and it does not have infinite bounds.
+
+The capability PMM field is changed only by bounds-setting instructions, instructions which derive a capability with a new address, and <<CBLD>>.
+All other capability-manipulation instructions copy it unchanged.
+A capability PMM of zero means that no PMLEN has yet been recorded, and never mismatches.
+
+An instruction which derives a capability with a new address, or <<CBLD>>, _records the current PMM_ in the output capability if the PMM of the source capability is zero and the source capability does not have infinite bounds.
+For <<CBLD>> the source capability is `{cs2}`.
+Recording the current PMM when it is zero leaves the capability PMM as zero.
+
+The mismatch check is enforced by:
+
+* data memory accesses (loads, stores and AMOs), which raise the same CHERI load or store exception as a capability check failure if the authorizing capability's PMM mismatches, see <<exception-cause-cheri>>.
+* instructions which derive a capability with a new address, such as <<SCADDR>>, <<CADD>> and <<CADDI>>, which clear the {ctag} of the output capability if the source capability's PMM mismatches, and otherwise record the current PMM as described above.
+* bounds-setting instructions, which follow the rule in <<ptrmask_bounds_setting>>.
+
+All other capability-manipulation instructions, apart from <<CBLD>> which records the current PMM, copy the capability PMM unchanged to the output capability and do not check it.
+
+NOTE: Because the mismatch is enforced on dereference, a capability created with one PMLEN cannot be used to access memory after pointer masking is reconfigured.
+ Because it is also enforced when the address changes, the representability check is only ever performed using the same ignore transformation which was used when the bounds were set, so a capability's bounds cannot be altered by changing address bits which are masked under a different PMLEN.
+ The upper bits of the address, which are ignored by pointer masking, can therefore be used by software or other extensions to hold extra metadata without affecting the capability bounds, as long as the capability's address does not enter the VA gap.
+ A capability PMM of zero never mismatches because neither the bounds nor the address of such a capability were set or changed while pointer masking was enabled, so the pointer-masked address bits do not hold metadata which needs protecting.
+ Any change to the address while pointer masking is enabled records the current PMM, so metadata cannot be written into the masked bits of a capability without it being tied to that PMLEN.
+
+Capabilities with bounds in the VA gap, i.e. the unused addresses between the lower and upper virtual address spaces, must not be created after boot.
+Sign extension of the upper address bits over the VA gap would otherwise move such a capability's bounds into valid address space.
+
+NOTE: The above is a software convention and is not enforced by hardware.
+ It is sufficient that the initial capabilities do not include the VA gap in their bounds, and that software does not widen any capability.
+
+The capability PMM records the PMLEN but not the virtual memory translation scheme, and the ignore transformation depends on `satp.MODE`.
+Software must not change `satp.MODE`, including to or from Bare, while capabilities with a non-zero capability PMM exist which were created under a different `satp.MODE`.
+
+NOTE: This is a software convention and is not enforced by hardware.
+ A change of `satp.MODE` changes the ignore transformation without causing a PMM mismatch, so the bounds of such capabilities may be decoded differently.
+
 === <<pcc>> checks
 
 <<pcc>> bounds checks are unaffected, as pointer masking does not affect the PC.
@@ -26,14 +79,22 @@ The rule from xref:section_rep_check_concept[xrefstyle=short] states that:
 
 _All instructions that derive a capability with a new address (such as <<SCADDR>>, <<CADD>>, and <<CADDI>>) must check that the new address does not change the decoding of the bounds._
 
-This rule is extended to support pointer masking by applying the ignore transformation to both the original and new addresses, and checking that the transformed new address does not change the decoding of the bounds.
+If the capability PMM of the source capability mismatches the current PMM, then the output capability's {ctag} is cleared without performing the representability check.
+Otherwise, the current PMM is recorded if required, and this rule is extended to support pointer masking by applying the ignore transformation to both the original and new addresses, and checking that the transformed new address does not change the decoding of the bounds.
 If the bounds decoding does change then the output capability is invalidated.
 
+[#ptrmask_bounds_setting]
 === Interaction With Bounds Setting Instructions
 
 Bounds setting instructions only calculate new values for the capability metadata and {ctag}, the address field is copied directly from input to output.
 
 The ignore transformation is applied to the address before calculating the new bounds.
+
+The capability PMM field of the output capability is determined as follows:
+
+* If the capability PMM of the source capability is zero, then the capability PMM of the output capability is set to the current PMM.
+* If the capability PMM of the source capability is non-zero and mismatches the current PMM, then the {ctag} of the output capability is cleared. The capability PMM is copied unchanged.
+* Otherwise the capability PMM is copied unchanged.
 
 This affects <<SCBNDS>>, <<SCBNDSI>>, and <<SCBNDSR>>.
 
@@ -55,7 +116,15 @@ This affects <<GCBASE>>, <<GCLEN>>, and <<GCTOP>>.
 
 The definition of <<cap_subset>> is extended to apply the transformation to both `cap1` and `cap2` before the bounds calculation.
 
+The definition of <<cap_subset>> has an additional rule: the capability PMM of `cap1` is zero, or the capability PMM of `cap2` is equal to the capability PMM of `cap1`.
+
+NOTE: This matches what is achievable by deriving `cap2` from `cap1`.
+ Bounds-setting instructions can only change the capability PMM from zero to the current PMM, and no instruction can clear a non-zero capability PMM.
+ The additional rule therefore stops <<CBLD>> from authorizing a capability with a different non-zero PMM, or with a zero PMM, from a capability with a non-zero PMM.
+
 This affects <<CBLD>>, <<SCSS>> and <<YSUNSEAL>>.
+
+<<CBLD>> copies `{cs2}` to `{cd}`, recording the current PMM in `{cd}` if the capability PMM of `{cs2}` is zero and `{cs2}` does not have infinite bounds. The current PMM is not used by <<CBLD>>, <<SCSS>> or <<YSUNSEAL>>.
 
 WARNING: Because dynamically changing the number of masked bits changes the interpretation of a capability, software must take the same care when sharing capabilities between address spaces with differing pointer masking settings as it generally must when sharing capabilities between address spaces with different page mappings.
 
@@ -65,6 +134,8 @@ WARNING: A capability with its address in the illegal VA space while PMM=0 may h
 Such a capability is only possible if capabilities are available which have at least some of the gap between valid VA spaces in their representable ranges.
 It is recommended that software should not create such capabilities.
 If PMLEN is less than the number upper address bits which represent the VA gap then enabling pointer masking can either cause bounds to move between invalid address ranges within the VA gap or from the VA gap into the valid space.
+
+WARNING: Changing `satp.MODE` affects the ignore transformation and is not detected by the capability PMM, see the software convention above.
 
 WARNING: Disabling translation affects the ignore transformation and so would relocate capabilities from the upper VA space where the upper bits are all one to the lower VA space where the upper bits are all zero.
 Disabling translation also treats all addresses as physical which changes the interpretation, so this problem is not specific to pointer masking.
