@@ -34,6 +34,9 @@ ifndef::cheri_ratification_v1_only[| 52:45]
 ifndef::cheri_ratification_v1_only[]
 | G          | 43        | <<zylevels1_gl_flag, Global (G) flag>> (<<section_zylevels1>> only).
 endif::[]
+ifndef::cheri_ratification_v1_only[]
+| Capability PMM      | 33:32     | <<section_cheri_pointer_masking_integration,Capability pointer masking mode>> recorded when the bounds were set.
+endif::[]
 | CT         | 27        | <<sec_cap_type, Capability Type field>>.
 | EF         | 26        | Exponent format for the <<section_cap_bounds,capability bounds>> decoding, see <<rvy64_uni_base_name_bndsenc_param_summary>>.
 | T[11:3]    | 25:17     | Top bound address field for the <<section_cap_bounds,capability bounds>> decoding, see <<rvy64_uni_base_name_bndsenc_param_summary>>.
@@ -437,6 +440,10 @@ That is, invert the most significant bit of _top_ if the decoded _top_ and _base
 NOTE: A capability has <<infinite_bounds,infinite bounds>> if `E=CAP_MAX_E` and it is not
 malformed (see xref:section_cap_malformed[xrefstyle=short]); this check is
 equivalent to _base_=0 and _top_{ge}2^XLEN^.
+
+NOTE: In {rv64y_uni_base_name}, a bounds-setting instruction can only output a capability with infinite bounds if its source capability already has infinite bounds.
+ <<SCBNDS>> and <<SCBNDSI>> cannot do so, because the requested length is at most 2^XLEN^-1 so _top_ cannot reach 2^XLEN^.
+ <<SCBNDSR>> and <<SCBNDSRD>> can do so when the requested _base_ is zero and the requested length is large enough that the smallest exponent which represents the rounded bounds is `E=CAP_MAX_E`, because rounding _top_ up then gives _top_=2^XLEN^.
 
 [#section_cap_malformed]
 ===== Malformed Capability Bounds
