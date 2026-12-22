@@ -8,6 +8,7 @@ IMPORTANT: {not_v1_ratification_package_experimental}
 
 This specification is to repurpose the masked bits for immutable metadata.
 Unlike the standard behavior of the S*pm extensions, the masking is applied to data _and_ instruction memory accesses including the HLVX.{asterisk} and MXR accesses which those extensions exempt.
+Trap values report the full address including the masked bits, see <<section_ptrmask_tval>>.
 
 NOTE: Software tagging schemes which need to rewrite the masked bits freely, such as HWASAN, are not supported by this mechanism and will require a separate extension.
 
@@ -206,6 +207,22 @@ The ignore transformation is applied before capability bounds reading instructio
 
 This affects <<GCBASE>>, <<GCLEN>>, and <<GCTOP>>.
 
+[#section_ptrmask_invalid_addr]
+==== Interaction With Invalid Address Handling
+
+When the _Current PMM_ is non-zero, the address validity checks of <<section_invalid_addr_conv>> are applied to the address after the ignore transformation, and so the masked bits never make an address invalid.
+The remaining upper address bits are still checked.
+For example, with PMLEN=16 and Sv39, bits 63:48 are masked and bits 47:39 of the address must still match bit 38.
+
+This applies to the checks made for branches and jumps, memory accesses and CSR updates, including writing <<pcc>> to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>> when taking a trap, and to `dpc` when entering Debug Mode.
+
+When the capability PMM field is implemented, <<pcc>>, and the CSRs which need not hold all possible invalid addresses, must hold the masked bits of the address for the largest supported PMLEN in full, regardless of the _Current PMM_, so that metadata is preserved when a capability with a valid transformed address is written to them.
+
+The _Current PMM_ used for the check when a trap writes <<pcc>> to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>, or entry to Debug Mode writes <<pcc>> to `dpc`, is the _Current PMM_ for instruction fetch of the privilege mode and virtualization mode in which the trap was taken, i.e. the mode which was executing the code at that <<pcc>>, and not the mode which handles the trap or Debug Mode.
+
+NOTE: Without this rule a capability holding metadata would have an invalid address, so jumping to it would set the {ctag} of the target <<pcc>> to zero, and taking a trap would invalidate the capability written to `xepc`.
+ An implementation only needs to store the supported virtual address bits and the masked bits for the largest supported PMLEN, as all other bits are derived from them.
+
 ==== Interaction With Capability Subsets
 
 The definition of <<cap_subset>>, as extended in <<section_pmm_subset>>, is further extended to apply the transformation to both `cap1` and `cap2` before the bounds calculation.
@@ -218,6 +235,20 @@ Such a capability is only possible if capabilities are available which have at l
 It is recommended that software should not create such capabilities.
 If PMLEN is less than the number of upper address bits which represent the VA gap then enabling pointer masking can either cause bounds to move between invalid address ranges within the VA gap or from the VA gap into the valid space.
 
+[#section_ptrmask_tval]
+==== Trap Values
+
+When {cheri_base_ext_name} is implemented, an exception caused by an instruction fetch or an explicit memory access writes the full address, including the masked bits, to the trap value CSR (`mtval`, `stval` or `vstval`), and not the transformed address.
+
+NOTE: This differs from the pointer masking extensions, which write the transformed address.
+ An exception on a dereference may be caused by the metadata held in the masked bits, for example by a valid capability having been revoked, so software handling the exception needs to see the metadata.
+
+==== Debug Triggers
+
+When {cheri_base_ext_name} is implemented, the ignore transformation is applied to the instruction address before matching instruction address triggers, in the same way as the pointer masking extensions apply it to the memory access address before matching address triggers.
+
+NOTE: This keeps instruction address triggers consistent with instruction fetch, which uses the transformed address, so that a trigger matches regardless of the metadata held in the masked bits of <<pcc>>.
+
 [#section_ptrmask_fetch]
 === Effect of Pointer Masking on Instruction Fetch
 
@@ -229,9 +260,9 @@ This allows code to be executed from a capability whose masked bits hold metadat
 * When the _Current PMM_ is non-zero, sequential execution, taken branches and <<JAL_CHERI>> never change the masked bits of the <<pcc>> address: the new address is calculated on the low XLEN-PMLEN bits and the masked bits are copied from the original address.
 * <<JALR_CHERI>> follows the metadata rule in <<ptrmask_metadata_protection>>.
 * In Integer Pointer Mode, jumps take the low XLEN-PMLEN bits of the target address from the integer register and copy the masked bits from the current <<pcc>> address, so that metadata cannot be written into <<pcc>>.
-* When a trap or an xRET instruction installs <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>> or <<vsepc_y>> in <<pcc>>, the pointer masking checks are made at the next instruction fetch, using the _Current PMM_ of the privilege mode being entered.
-* If an instruction fetch raises an exception, the trap value CSR (`xtval`) is written with the full address, including the masked bits, and not with the transformed address.
-* On a trap, the full <<pcc>> address, including the masked bits, is written to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>.
+* When a trap, an xRET instruction or DRET installs <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>>, <<vsepc_y>> or `dpc` in <<pcc>>, the pointer masking checks are made at the next instruction fetch, using the _Current PMM_ of the privilege mode being entered.
+* If an instruction fetch raises an exception, the trap value CSR (`xtval`) is written with the full address, including the masked bits, see <<section_ptrmask_tval>>.
+* On a trap, the full <<pcc>> address, including the masked bits, is written to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>, and on entry to Debug Mode it is written to `dpc`.
 
 NOTE: <<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>, so they inherit its metadata.
  Without the rules above, the metadata could be removed by jumping to a target with different masked bits and then reading <<pcc>> back with <<AUIPC_CHERI>>.
