@@ -34,6 +34,7 @@ NOTE: This is a software requirement and is not enforced by hardware: the PMM fi
 
 Every capability has a 2-bit PMM field in the standard metadata, see <<cap_encoding_xlen64_field_table>>.
 It uses the same encoding as the (CSR) PMM field in the `xenvcfg`/`mseccfg` CSRs.
+If Supm is implemented, the capability PMM field can be read with <<GCPMM>>.
 
 When non-zero, PMM means that the upper PMLEN bits of the address may be used for immutable metadata.
 Before programming, the pointer masked metadata field is always the sign extension of the highest valid address bit.
@@ -234,3 +235,9 @@ This allows code to be executed from a capability whose masked bits hold metadat
 
 NOTE: <<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>, so they inherit its metadata.
  Without the rules above, the metadata could be removed by jumping to a target with different masked bits and then reading <<pcc>> back with <<AUIPC_CHERI>>.
+
+=== Added Instructions
+
+When Supm is implemented, {cheri_base_ext_name} adds the <<GCPMM>> instruction.
+
+include::insns/gcpmm_32bit.adoc[]

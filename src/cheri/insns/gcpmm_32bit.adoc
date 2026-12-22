@@ -1,0 +1,28 @@
+<<<
+
+[#GCPMM,reftext="{GCPMM}"]
+==== {GCPMM}
+
+include::new_encoding_note.adoc[]
+
+Synopsis::
+{GCPMM_DESC}
+
+Mnemonic::
+`{gcpmm} rd, {cs1}`
+
+Encoding::
+include::wavedrom/gcpmm.adoc[]
+
+Description::
+This instruction is only implemented if Supm is implemented, otherwise its encoding is _reserved_.
++
+Read the capability PMM field (<<section_cap_pmm_field>>) from `{cs1}`, zero-extend, and write the result to `rd`.
++
+include::no_tag_affect.adoc[]
++
+Operation::
+[source,SAIL,subs="verbatim,quotes"]
+----
+SAIL TO BE UPDATED
+----

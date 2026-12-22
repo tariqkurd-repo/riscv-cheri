@@ -1496,6 +1496,18 @@ ifndef::cheri_ratification_v1_only[]
 include::{generated_dir}/{rvy_bndsrdw_insn_file_name}.adoc[]
 |==============================================================================
 
+[#rvy_supm_insn_table, reftext="{rvy_supm_insn_ext_name}"]
+== {rvy_supm_insn_ext_name}
+
+When {cheri_base_ext_name} and Supm are both implemented, the {GCPMM} instruction is added, see <<section_cheri_pointer_masking_integration>>.
+
+.{rvy_supm_insn_ext_name} instruction extension
+[#{rvy_supm_insn_file_name}]
+[width="100%",options=header,cols="2,5",]
+|==============================================================================
+include::{generated_dir}/{rvy_supm_insn_file_name}.adoc[]
+|==============================================================================
+
 endif::[]
 
 ifndef::cheri_ratification_v1_only[]
