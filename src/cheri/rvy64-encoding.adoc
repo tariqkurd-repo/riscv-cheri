@@ -40,7 +40,9 @@ ifndef::cheri_ratification_v1_only[]
   {bits:  9, name: 'T[11:3]'},
   {bits:  1, name: 'EF'},
   {bits:  1, name: 'CT'},
-  {bits: 15, name: 'Reserved'},
+  {bits:  4, name: 'Reserved'},
+  {bits:  2, name: 'PMM'},
+  {bits:  9, name: 'Reserved'},
   {bits:  1, name: 'G'},
   {bits:  1, name: 'P'},
   {bits:  8, name: 'AP'},
@@ -68,7 +70,7 @@ ifndef::cheri_ratification_v1_only[]
 | G          | 43        | <<zylevels1_gl_flag, Global (G) flag>> (<<section_zylevels1>> only).
 endif::[]
 ifndef::cheri_ratification_v1_only[]
-| Capability PMM      | 33:32     | <<section_cheri_pointer_masking_integration,Capability pointer masking mode>> recorded when the bounds were set.
+| PMM        | 33:32     | <<section_cheri_pointer_masking_integration,Capability pointer masking mode>> recorded when the bounds or address were first set or changed while pointer masking was enabled. <<CBLD>> copies it from `{cs1}`.
 endif::[]
 | CT         | 27        | <<sec_cap_type, Capability Type field>>.
 | EF         | 26        | Exponent format for the <<section_cap_bounds,capability bounds>> decoding, see <<rvy64_uni_base_name_bndsenc_param_summary>>.
@@ -94,6 +96,13 @@ When <<section_zylevels1>> is implemented:
 +
 * The <<zylevels1_gl_flag>> is implemented, otherwise _reserved zero_.
 * The <<AP-field>> includes <<zylevels1_lg_perm>> and <<zylevels1_sl_perm>>, otherwise both are _reserved zero_.
+endif::[]
+
+ifndef::cheri_ratification_v1_only[]
+<<section_cheri_pointer_masking_integration>>::
+When pointer masking (Ssnpm, Smnpm, Smmpm, Sspm or Supm) is implemented:
++
+* The capability PMM field is implemented, otherwise _reserved zero_.
 endif::[]
 
 ==== Capability-Encoding Format Parameter Summary
