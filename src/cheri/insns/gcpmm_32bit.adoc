@@ -15,7 +15,7 @@ Encoding::
 include::wavedrom/gcpmm.adoc[]
 
 Description::
-This instruction is only implemented if Supm is implemented, otherwise its encoding is _reserved_.
+This instruction is only implemented if any of the pointer masking extensions (Ssnpm, Smnpm, Smmpm, Sspm or Supm) are implemented, otherwise its encoding is _reserved_.
 +
 Read the capability PMM field (<<section_cap_pmm_field>>) from `{cs1}`, zero-extend, and write the result to `rd`.
 +
@@ -24,5 +24,9 @@ include::no_tag_affect.adoc[]
 Operation::
 [source,SAIL,subs="verbatim,quotes"]
 ----
-SAIL TO BE UPDATED
+function clause execute(YPMMR(rd, rs1)) = {
+  let rs1_cap = Y(rs1);
+  X(rd) = zero_extend(rs1_cap.pmm);
+  RETIRE_SUCCESS
+}
 ----

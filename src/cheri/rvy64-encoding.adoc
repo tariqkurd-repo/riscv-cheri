@@ -103,7 +103,7 @@ ifndef::cheri_ratification_v1_only[]
 When pointer masking (Ssnpm, Smnpm, Smmpm, Sspm or Supm) is implemented:
 +
 * The capability PMM field is implemented, otherwise _reserved zero_.
-* If Supm is implemented, <<GCPMM>> is implemented, otherwise its encoding is _reserved_.
+* <<GCPMM>> is implemented, otherwise its encoding is _reserved_.
 endif::[]
 
 ==== Capability-Encoding Format Parameter Summary

@@ -248,8 +248,8 @@ endif::[]
 :GCHI:         YHIR
 :GCHI_LC:      yhir
 :GCHI_DESC:    Read capability metadata
-:rvy_supm_insn_ext_name:   Supm ({cheri_base_ext_name} added instructions)
-:rvy_supm_insn_file_name:  Supm_insns_table_body
+:rvy_ptrmask_insn_ext_name:  Pointer masking ({cheri_base_ext_name} added instructions)
+:rvy_ptrmask_insn_file_name: {cheri_base_ext_name}_ptrmask_insns_table_body
 :GCPMM:        YPMMR
 :GCPMM_LC:     ypmmr
 :GCPMM_DESC:   Read capability pointer masking mode
