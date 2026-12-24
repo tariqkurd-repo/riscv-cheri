@@ -1496,17 +1496,19 @@ ifndef::cheri_ratification_v1_only[]
 include::{generated_dir}/{rvy_bndsrdw_insn_file_name}.adoc[]
 |==============================================================================
 
-[#rvy_ptrmask_insn_table, reftext="{rvy_ptrmask_insn_ext_name}"]
-== {rvy_ptrmask_insn_ext_name}
+[#zypmim_insn_table, reftext="{zypmim_ext_name}"]
+== {zypmim_ext_name}
 
-When {cheri_base_ext_name} and any of the pointer masking extensions (Ssnpm, Smnpm, Smmpm, Sspm or Supm) are implemented, the {GCPMM} instruction is added, see <<section_cheri_pointer_masking_integration>>.
+When {zypmim_ext_name} is implemented, the {YPMMR} instruction is added, see <<section_cheri_pointer_masking_integration>>.
 
-.{rvy_ptrmask_insn_ext_name} instruction extension
-[#{rvy_ptrmask_insn_file_name}]
+.{zypmim_ext_name} instruction extension
+[#{zypmim_file_name}]
 [width="100%",options=header,cols="2,5",]
 |==============================================================================
-include::{generated_dir}/{rvy_ptrmask_insn_file_name}.adoc[]
+include::{generated_dir}/{zypmim_file_name}.adoc[]
 |==============================================================================
+
+include::insns/ypmmr_32bit.adoc[]
 
 endif::[]
 

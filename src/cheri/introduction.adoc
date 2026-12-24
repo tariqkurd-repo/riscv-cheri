@@ -125,6 +125,7 @@ The extensions in this section have not been fully prototyped and so are not con
 |<<ZCMP_CHERI>>                                             | Push/pop and double move for {cheri_base32_ext_name}
 |<<section_zyseal>>                                         | Capability-mediated capability-(un)sealing instructions
 |<<sec_zycheriot_unpriv>>                                   | CHERIoT unprivileged extension
+|<<section_cheri_pointer_masking_integration>>              | Pointer masking immutable metadata (includes privileged behavior)
 |=============================================================================================================================================================
 
 .Privileged experimental extensions and specifications

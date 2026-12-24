@@ -882,6 +882,16 @@ YAMASK::
 YADDRW::
    See the unprivileged manual for the definition of {SCADDR}.
 
+ifndef::cheri_ratification_v1_only[]
+[#SCBNDSRD, reftext="{SCBNDSRD}"]
+{SCBNDSRD}::
+   See the unprivileged manual for the definition of {SCBNDSRD}.
+
+[#YPMMR, reftext="{YPMMR}"]
+{YPMMR}::
+   See the unprivileged manual for the definition of {YPMMR}.
+endif::[]
+
 [#MODESW_CAP, reftext="{MODESW_CAP}"]
 {MODESW_CAP}::
    See the unprivileged manual for the definition of {MODESW_CAP}.

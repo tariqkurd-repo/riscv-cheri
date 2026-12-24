@@ -174,7 +174,7 @@ class Instruction(TableEntry):
 
     @property
     def is_post_v1(self) -> bool:
-        return self.ext in ("Zybndsrdw", "Zyseal")
+        return self.ext in ("Zybndsrdw", "Zyseal", "Zypmim")
 
     @classmethod
     def as_merged_wavedrom(cls, instructions, include_header: bool = False, collapse_identical_labels: bool = True) -> list[str]:
@@ -570,7 +570,7 @@ def get_custom3_insts():
         next_r2type("YAMASK", rs1="rs1", rd="rd"),
         next_r2type("YMODER", rs1="{cs1}", rd="rd", ext="Zyhybrid"),
         next_r2type("YHIR", rs1="{cs1}", rd="rd"),
-        next_r2type("YPMMR", rs1="{cs1}", rd="rd", ext="Ssnpm/Smnpm/Smmpm"),
+        next_r2type("YPMMR", rs1="{cs1}", rd="rd", ext="Zypmim"),
     ]
     # Sort by register selector bits (0:2) first and the the instruction index)
     regular_3op_insns.sort(key=lambda i: (i.f7.val & 7, i.f7.val >> 3))

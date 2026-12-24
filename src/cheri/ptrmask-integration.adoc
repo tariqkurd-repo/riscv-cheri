@@ -1,13 +1,15 @@
-ifdef::cheri_standalone_spec[]
-[#section_cheri_pointer_masking_integration, reftext="Ssnpm, Smnpm, Smmpm, Sspm, Supm"]
-== Pointer Masking (Ssnpm, Smnpm, Smmpm, Sspm, Supm)  ({cheri_base64_ext_name})
-
-endif::[]
+ifndef::cheri_ratification_v1_only[]
+[#section_cheri_pointer_masking_integration, reftext="{zypmim_ext_name}"]
+== "{zypmim_ext_name}" Extension for Pointer Masking Immutable Metadata ({cheri_base64_ext_name})
 
 IMPORTANT: {not_v1_ratification_package_experimental}
 
-This specification is to repurpose the masked bits for immutable metadata.
-Unlike the standard behavior of the S*pm extensions, the masking is applied to data _and_ instruction memory accesses including the HLVX.{asterisk} and MXR accesses which those extensions exempt.
+The {zypmim_ext_name} extension repurposes the bits masked by pointer masking to extend the capability with an immutable metadata field.
+{zypmim_ext_name} depends on {cheri_base_ext_name} and on at least one of the pointer masking extensions (Ssnpm, Smnpm, Smmpm, Sspm or Supm).
+
+NOTE: {zypmim_ext_name} includes both unprivileged and privileged behavior. The privileged behavior may be split out into separate extensions in the future.
+
+Unlike the standard behavior of the pointer masking extensions, the masking is applied to data _and_ instruction memory accesses including the HLVX.{asterisk} and MXR accesses which those extensions exempt.
 Trap values report the full address including the masked bits, see <<section_ptrmask_tval>>.
 
 NOTE: Software tagging schemes which need to rewrite the masked bits freely, such as HWASAN, are not supported by this mechanism and will require a separate extension.
@@ -17,7 +19,7 @@ NOTE: Using pointer masking to extend the metadata requires it to apply to instr
 [#section_pmlen_restriction]
 === Restriction on PMLEN
 
-When {cheri_base_ext_name} is implemented, pointer masking may only mask address bits which are not used by the active address translation scheme.
+When {zypmim_ext_name} is implemented, pointer masking may only mask address bits which are not used by the active address translation scheme.
 Software must not enable pointer masking with a PMLEN such that XLEN-PMLEN is less than the number of valid address bits, as defined by the pointer masking extensions, of the addresses it applies to.
 This includes guest-physical addresses, which are wider than the corresponding virtual addresses, when V=1 and `vsatp.MODE` is Bare.
 
@@ -35,31 +37,36 @@ NOTE: This is a software requirement and is not enforced by hardware: the PMM fi
 
 Every capability has a 2-bit PMM field in the standard metadata, see <<cap_encoding_xlen64_field_table>>.
 It uses the same encoding as the (CSR) PMM field in the `xenvcfg`/`mseccfg` CSRs.
-The capability PMM field can be read with <<GCPMM>>.
+The capability PMM field can be read with <<YPMMR>>.
 
 When non-zero, PMM means that the upper PMLEN bits of the address may be used for immutable metadata.
-Before programming, the pointer masked metadata field is always the sign extension of the highest valid address bit.
-Once programmed to any other value it cannot be changed again without invalidating the capability.
+[#ptrmask_holds_metadata, reftext="holds metadata"]
+The masked bits hold metadata, i.e. are _programmed_, if they are neither all zeroes nor all ones.
+The values all zeroes and all ones are reserved to mean that no metadata is present, so that canonical addresses in both halves of the address space are unprogrammed, independent of the address translation mode.
+Once programmed, the masked bits cannot be changed again without invalidating the capability, so metadata can never be altered or removed, except in a capability with <<infinite_bounds,infinite bounds>>.
 
 .Encoding of the capability PMM field
 [#table_pmm_encoding,width="50%",options=header,cols="^1,3"]
 |===
 | PMM | Recorded PMLEN
-| 0 | 0 (pointer masking was disabled)
+| 0 | 0 (not recorded)
 | 1 | _Reserved_
 | 2 | 7
 | 3 | 16
 |===
 
+The reserved capability PMM value 1 is not valid, so a capability with this value fails the <<section_cap_integrity,integrity checks>>.
+
 [#section_cur_pmm, reftext="Current PMM"]
 The _Current PMM_ is the CSR PMM field which the pointer masking extensions select for an explicit data memory access made by the current privilege mode, including the effects of `mstatus.MPRV`, `hstatus.SPVP` and the rules for HLV.{asterisk} and HSV.{asterisk}. +
 HLVX.{asterisk} uses the same selection as HLV.{asterisk}. +
-For instruction fetch, the _Current PMM_ is the CSR PMM field for the current privilege mode and virtualization mode, which is not affected by `mstatus.MPRV` or `hstatus.SPVP`.
+For instruction fetch, the _Current PMM_ is the CSR PMM field for the current privilege mode and virtualization mode, which is not affected by `mstatus.MPRV` or `hstatus.SPVP`. +
+<<JALR_CHERI>> uses the _Current PMM_ for instruction fetch for all of its checks and for recording the capability PMM of the target <<pcc>>, because the target is only used for instruction fetch.
 
-When {cheri_base_ext_name} is implemented, the ignore transformation also applies to the memory accesses of HLVX.{asterisk}, and to explicit memory accesses while MXR is in effect, which are exempt from pointer masking in the pointer masking extensions.
+When {zypmim_ext_name} is implemented, the ignore transformation also applies to the memory accesses of HLVX.{asterisk}, and to explicit memory accesses while MXR is in effect, which are exempt from pointer masking in the pointer masking extensions.
 
 NOTE: The pointer masking extensions exempt these accesses because they emulate instruction fetch, which those extensions do not mask.
- {cheri_base_ext_name} applies the ignore transformation to instruction fetch, see <<section_ptrmask_fetch>>, so these accesses are also transformed to stay consistent with it.
+ {zypmim_ext_name} applies the ignore transformation to instruction fetch, see <<section_ptrmask_fetch>>, so these accesses are also transformed to stay consistent with it.
  This also means that the _Current PMM_ never depends on whether an instruction makes such an access.
 
 When a new capability is:
@@ -67,13 +74,11 @@ When a new capability is:
 * derived with new bounds or a new address, and
 * the PMM field of the source capability is zero, and
 * the _Current PMM_ is non-zero, and
-* the capability bounds of the derived capability are not infinite,
+* the capability bounds of the derived capability are not <<infinite_bounds,infinite>>,
 
-...then the PMM field of the resulting capability is set to match the _Current PMM_.
+...then the PMM field of the resulting capability is set to match the _Current PMM_, except as described for <<JALR_CHERI>> in <<section_cur_pmm>>, for <<AUIPC_CHERI>> and the link register written by jumps in <<section_ptrmask_fetch>>, for <<CBLD>> in <<section_pmm_cbld>>, and for integer writes to trap CSRs in <<section_ptrmask_invalid_addr>>.
 
 This permanently records the PMM field, which can never be altered in any valid derived capability.
-
-NOTE: A capability has _infinite bounds_ if its decoded bounds cover the entire address space, which includes the <<root-cap,Root Capabilities>>.
 
 A capability's PMM _mismatches_ if its PMM field is non-zero and is not equal to the _Current PMM_.
 
@@ -86,6 +91,12 @@ Changing `satp.MODE` to or from Bare changes the ignore transformation without c
 
 Software should avoid this, so that it is not necessary to also record the `satp.MODE` value in the capability.
 ====
+
+NOTE: Software should not enable pointer masking in M-mode or HS-mode, and should use a single PMLEN for each operating system: the same value for S-mode (`menvcfg.PMM`) and U-mode (`senvcfg.PMM`), and for each guest the same value for VS-mode (`henvcfg.PMM`, set by the hypervisor) and VU-mode (`senvcfg.PMM`, set by the guest).
+ An operating system can then derive and dereference capabilities for its own processes without a PMM mismatch, and PMLEN can differ between virtual machines without M-mode involvement.
+ M-mode and HS-mode, with PMM=0, record no PMM in the capabilities they derive, and access the capabilities of a less privileged mode using `mstatus.MPRV`, or HLV.{asterisk} and HSV.{asterisk}, which select the PMM of that mode.
+ As a consequence, a host operating system running in HS-mode cannot use pointer masking for its own processes.
+ Because the PMM of S-mode can only be changed by M-mode, for example through an SBI call, a per-process PMLEN is not supported efficiently.
 
 [#section_pmm_cbld]
 ==== Effect of PMM on <<CBLD>>
@@ -106,12 +117,12 @@ The definition of <<cap_subset>> has two additional rules:
 * the capability PMM of `cap1` is zero, or the capability PMM of `cap2` is equal to the capability PMM of `cap1`, and
 * `cap1` has infinite bounds, or the masked bits of the address of `cap1` do not hold metadata, or the masked bits of the address of `cap2` are equal to those of `cap1`.
 
-The masked bits of the address of `cap1` hold metadata if its capability PMM is non-zero and its address is changed by the ignore transformation for that PMM, see <<ptrmask_metadata_protection>>.
+The masked bits of the address of `cap1` hold metadata if its capability PMM is non-zero and they hold metadata as defined in <<ptrmask_holds_metadata>>.
 The masked bits of `cap1` and `cap2` are the upper PMLEN bits of their addresses, where PMLEN is recorded in the capability PMM of `cap1`.
 
 NOTE: This matches what is achievable by deriving `cap2` from `cap1`.
  Bounds-setting and address-changing instructions can only change the capability PMM from zero to the _Current PMM_, and never change a non-zero capability PMM.
- Metadata can only be added to a capability which does not hold metadata, and can never be altered or removed, except in a capability with infinite bounds.
+ Metadata can only be added to a capability which does not hold metadata, and can never be altered or removed, except in a capability with infinite bounds, because a programmed value cannot be changed to one of the reserved values.
  The capability subset check otherwise compares addresses after the ignore transformation, so without the second rule it would not distinguish capabilities which differ only in their metadata.
 
 This affects <<CBLD>>, <<SCSS>> and <<YSUNSEAL>>.
@@ -137,7 +148,8 @@ The PMM mismatch check is enforced by:
 
 * data memory accesses (loads, stores and AMOs), which raise a CHERI load or store exception if the authorizing capability's PMM mismatches.
 * instruction fetch, which raises a CHERI instruction access exception if the PMM of <<pcc>> mismatches, see <<section_ptrmask_fetch>>.
-* instructions which derive a capability with a new address, such as <<SCADDR>>, <<CADD>>, <<CADDI>> and <<JALR_CHERI>>, which invalidate the output capability if the source capability's PMM mismatches, and otherwise record the _Current PMM_ as described above.
+* instructions which derive a capability with a new address, such as <<SCADDR>>, <<CADD>>, <<CADDI>> and <<JALR_CHERI>>, which invalidate the output capability if the source capability's PMM mismatches, and otherwise record the _Current PMM_ as described above (the _Current PMM_ for instruction fetch for <<JALR_CHERI>>, see <<section_cur_pmm>>).
+** <<AUIPC_CHERI>> and the link register written by jumps are exceptions, see <<section_ptrmask_fetch>>.
 * bounds-setting instructions, which follow the rule in <<ptrmask_bounds_setting>>.
 
 A PMM mismatch is a capability check failure, so the exceptions use the existing CHERI exception codes and priorities in xref:exception-priority-cheri[xrefstyle=short]:
@@ -164,14 +176,20 @@ If the bounds decoding does change then the output capability is invalidated.
 [#ptrmask_metadata_protection, reftext="metadata protection"]
 When the _Current PMM_ is non-zero and the source capability does not have infinite bounds, the PMLEN masked bits of the address may hold metadata, which is protected as follows:
 
-* <<SCADDR>> may replace the masked bits only if the original address is unchanged by the ignore transformation, i.e. its masked bits do not yet hold metadata.
+* <<SCADDR>> may replace the masked bits only if the masked bits of the source capability do not yet hold metadata, see <<ptrmask_holds_metadata>>.
 * Otherwise, the output capability is invalidated if the masked bits of the new address differ from those of the original address.
 
 The second rule applies to all instructions which derive a capability with a new address, including <<CADD>>, <<CADDI>>, and <<SCADDR>> when the original masked bits already hold metadata.
 
 <<JALR_CHERI>> never writes metadata, even though it uses the semantics of <<SCADDR>> to set the target address.
+The _Current PMM_ used by <<JALR_CHERI>> is the one for instruction fetch, see <<section_cur_pmm>>, so `mstatus.MPRV` never affects control flow.
+
 If the masked bits of the target address differ from those of `cs1`, the target <<pcc>> is invalidated, so the instruction fetch at the destination raises a CHERI exception.
 A jump to a capability whose masked bits already hold metadata keeps the metadata unchanged in <<pcc>>.
+
+NOTE: The target of <<JALR_CHERI>> becomes <<pcc>>, which is only used for instruction fetch, so its checks must use the same _Current PMM_ as the fetch which follows.
+ If <<JALR_CHERI>> used the data _Current PMM_, then while M-mode executes with `mstatus.MPRV`=1 it would check `cs1` against the PMM of the mode in `mstatus.MPP`, so a valid M-mode code capability recorded with a non-zero M-mode PMM would mismatch, and a `cs1` with a zero capability PMM would record the PMM of `mstatus.MPP` into <<pcc>> and then mismatch on the next instruction fetch.
+ This is consistent with the base ISA, where `mstatus.MPRV` only affects explicit data memory accesses, and with branches and <<JAL_CHERI>>, which are relative to <<pcc>>.
 
 NOTE: Metadata can therefore be written into the masked bits once, using <<SCADDR>>, and cannot then be altered or removed while keeping the {ctag}.
  Writing metadata into a capability with finite bounds records the _Current PMM_, so the metadata is tied to that PMLEN.
@@ -210,15 +228,25 @@ This affects <<GCBASE>>, <<GCLEN>>, and <<GCTOP>>.
 [#section_ptrmask_invalid_addr]
 ==== Interaction With Invalid Address Handling
 
-When the _Current PMM_ is non-zero, the address validity checks of <<section_invalid_addr_conv>> are applied to the address after the ignore transformation, and so the masked bits never make an address invalid.
+The address validity checks of <<section_invalid_addr_conv>> are made for branches and jumps, memory accesses and CSR updates, including writing <<pcc>> to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>> when taking a trap, and to `dpc` when entering Debug Mode.
+Each check uses an _applicable PMM_: the _Current PMM_ for instruction fetch for branches and jumps, the data _Current PMM_ for memory accesses, and the PMM given by the rules below for writes to <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>>, <<vsepc_y>> and `dpc`.
+
+When the applicable PMM is non-zero, the address validity check is applied to the address after the ignore transformation, and so the masked bits never make an address invalid.
 The remaining upper address bits are still checked.
 For example, with PMLEN=16 and Sv39, bits 63:48 are masked and bits 47:39 of the address must still match bit 38.
 
-This applies to the checks made for branches and jumps, memory accesses and CSR updates, including writing <<pcc>> to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>> when taking a trap, and to `dpc` when entering Debug Mode.
+When {zypmim_ext_name} is implemented, <<pcc>>, and the CSRs which need not hold all possible invalid addresses, must hold the masked bits of the address for the largest supported PMLEN in full, regardless of the _Current PMM_, so that metadata is preserved when a capability with a valid transformed address is written to them.
 
-When the capability PMM field is implemented, <<pcc>>, and the CSRs which need not hold all possible invalid addresses, must hold the masked bits of the address for the largest supported PMLEN in full, regardless of the _Current PMM_, so that metadata is preserved when a capability with a valid transformed address is written to them.
+When a capability is written to <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>>, <<vsepc_y>> or `dpc`, whether by a CSR instruction or by hardware when taking a trap or entering Debug Mode, the PMM used for the address validity check is the capability PMM of the capability being written, if it is non-zero.
+Otherwise it is the _Current PMM_ for instruction fetch of the privilege mode and virtualization mode which will execute from that capability: for a trap or entry to Debug Mode this is the mode which was executing the code at that <<pcc>>, and for a CSR instruction it is the mode which executes the CSR instruction.
 
-The _Current PMM_ used for the check when a trap writes <<pcc>> to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>, or entry to Debug Mode writes <<pcc>> to `dpc`, is the _Current PMM_ for instruction fetch of the privilege mode and virtualization mode in which the trap was taken, i.e. the mode which was executing the code at that <<pcc>>, and not the mode which handles the trap or Debug Mode.
+An integer write to one of these CSRs, such as `csrw sepc, xN` from a hybrid kernel, replaces the address of the capability already held in the CSR, using the semantics of <<SCADDR>>.
+For this write, the capability PMM of the capability held in the CSR is used in place of the _Current PMM_ for the PMM mismatch check, the representability check, the <<ptrmask_metadata_protection>> and the address validity check, if it is non-zero.
+Otherwise the PMM selected by the rule above is used, and is recorded if required.
+
+NOTE: Using the recorded capability PMM means that the check does not depend on which mode writes the CSR.
+ For example, an S-mode kernel restoring the `sepc` of a U-mode thread whose <<pcc>> holds metadata does not invalidate it, even if the PMLEN of S-mode differs from that of U-mode.
+ This holds both for a purecap kernel, which restores `sepc` with a capability write, and for a hybrid kernel, which restores only its address with an integer write.
 
 NOTE: Without this rule a capability holding metadata would have an invalid address, so jumping to it would set the {ctag} of the target <<pcc>> to zero, and taking a trap would invalidate the capability written to `xepc`.
  An implementation only needs to store the supported virtual address bits and the masked bits for the largest supported PMLEN, as all other bits are derived from them.
@@ -238,37 +266,41 @@ If PMLEN is less than the number of upper address bits which represent the VA ga
 [#section_ptrmask_tval]
 ==== Trap Values
 
-When {cheri_base_ext_name} is implemented, an exception caused by an instruction fetch or an explicit memory access writes the full address, including the masked bits, to the trap value CSR (`mtval`, `stval` or `vstval`), and not the transformed address.
+When {zypmim_ext_name} is implemented, an exception caused by an instruction fetch or an explicit memory access writes the full address, including the masked bits, to the trap value CSR (`mtval`, `stval` or `vstval`), and not the transformed address.
 
 NOTE: This differs from the pointer masking extensions, which write the transformed address.
  An exception on a dereference may be caused by the metadata held in the masked bits, for example by a valid capability having been revoked, so software handling the exception needs to see the metadata.
 
 ==== Debug Triggers
 
-When {cheri_base_ext_name} is implemented, the ignore transformation is applied to the instruction address before matching instruction address triggers, in the same way as the pointer masking extensions apply it to the memory access address before matching address triggers.
+When {zypmim_ext_name} is implemented, the ignore transformation is applied to the instruction address before matching instruction address triggers, in the same way as the pointer masking extensions apply it to the memory access address before matching address triggers.
 
 NOTE: This keeps instruction address triggers consistent with instruction fetch, which uses the transformed address, so that a trigger matches regardless of the metadata held in the masked bits of <<pcc>>.
 
 [#section_ptrmask_fetch]
 === Effect of Pointer Masking on Instruction Fetch
 
-When {cheri_base_ext_name} is implemented, the ignore transformation also applies to instruction fetch, using the _Current PMM_ for instruction fetch.
+When {zypmim_ext_name} is implemented, the ignore transformation also applies to instruction fetch, using the _Current PMM_ for instruction fetch.
 This allows code to be executed from a capability whose masked bits hold metadata.
 
 * The ignore transformation is applied to the <<pcc>> address before the instruction fetch and before the <<pcc>> bounds checks, so that both use the transformed address.
 * If the PMM of <<pcc>> mismatches the _Current PMM_, the instruction fetch raises a CHERI instruction access exception, see <<ptrmask_mismatch>>.
-* When the _Current PMM_ is non-zero, sequential execution, taken branches and <<JAL_CHERI>> never change the masked bits of the <<pcc>> address: the new address is calculated on the low XLEN-PMLEN bits and the masked bits are copied from the original address.
+* When the _Current PMM_ for instruction fetch is non-zero, sequential execution, taken branches and <<JAL_CHERI>> never change the masked bits of the <<pcc>> address: the new address is calculated on the low XLEN-PMLEN bits and the masked bits are copied from the original address.
 * <<JALR_CHERI>> follows the metadata rule in <<ptrmask_metadata_protection>>.
+* <<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>.
+** They copy the capability PMM of <<pcc>> unchanged, do not check or record the _Current PMM_, and never change the masked bits of the address.
+** The new address is calculated on the low XLEN-PMLEN bits, where PMLEN is given by the _Current PMM_ for instruction fetch, and the masked bits are copied from the <<pcc>> address.
 * In Integer Pointer Mode, jumps take the low XLEN-PMLEN bits of the target address from the integer register and copy the masked bits from the current <<pcc>> address, so that metadata cannot be written into <<pcc>>.
-* When a trap, an xRET instruction or DRET installs <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>>, <<vsepc_y>> or `dpc` in <<pcc>>, the pointer masking checks are made at the next instruction fetch, using the _Current PMM_ of the privilege mode being entered.
+* When a trap, an xRET instruction or DRET installs <<mtvec_y>>, <<stvec_y>>, <<vstvec_y>>, <<mepc_y>>, <<sepc_y>>, <<vsepc_y>> or `dpc` in <<pcc>>, the pointer masking checks are made at the next instruction fetch, using the _Current PMM_ for instruction fetch of the privilege mode being entered.
 * If an instruction fetch raises an exception, the trap value CSR (`xtval`) is written with the full address, including the masked bits, see <<section_ptrmask_tval>>.
 * On a trap, the full <<pcc>> address, including the masked bits, is written to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>, and on entry to Debug Mode it is written to `dpc`.
 
 NOTE: <<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>, so they inherit its metadata.
  Without the rules above, the metadata could be removed by jumping to a target with different masked bits and then reading <<pcc>> back with <<AUIPC_CHERI>>.
+ Because <<AUIPC_CHERI>> does not record the data _Current PMM_, a PC-relative data access made by M-mode while `mstatus.MPRV`=1 may cause a PMM mismatch.
 
 === Added Instructions
 
-When any of the pointer masking extensions are implemented, {cheri_base_ext_name} adds the <<GCPMM>> instruction.
+{zypmim_ext_name} adds the <<YPMMR>> instruction, which is defined in the unprivileged specification.
 
-include::insns/gcpmm_32bit.adoc[]
+endif::[]

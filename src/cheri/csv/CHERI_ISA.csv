@@ -14,7 +14,7 @@ AUIPC_CHERI,{rvy_i_mod_ext_name},{AUIPC_CHERI_DESC},v1
 {CMV},{cheri_base_ext_name},{CMV_DESC},v1
 {CLRPERM},{cheri_base_ext_name},{CLRPERM_DESC},v1
 {GCHI},{cheri_base_ext_name},{GCHI_DESC},v1
-{GCPMM},{rvy_ptrmask_insn_ext_name},{GCPMM_DESC},post-v1
+{YPMMR},{zypmim_ext_name},{YPMMR_DESC},post-v1
 {SCHI},{cheri_base_ext_name},{SCHI_DESC},v1
 {SCEQ},{cheri_base_ext_name},{SCEQ_DESC},v1
 {SCSS},{cheri_base_ext_name},{SCSS_DESC},v1

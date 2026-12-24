@@ -552,8 +552,8 @@ if __name__ == "__main__":
                 header=header,
             ),
             InsnTable(
-                extension="{rvy_ptrmask_insn_ext_name}",
-                filename=output_file(args, "RVY_ptrmask_insns_table_body.adoc"),
+                extension="{zypmim_ext_name}",
+                filename=output_file(args, "Zypmim_insns_table_body.adoc"),
                 header=header,
             ),
             InsnTable(

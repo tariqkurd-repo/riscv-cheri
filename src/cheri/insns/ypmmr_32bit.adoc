@@ -1,21 +1,21 @@
 <<<
 
-[#GCPMM,reftext="{GCPMM}"]
-==== {GCPMM}
+[#YPMMR,reftext="{YPMMR}"]
+=== {YPMMR}
 
 include::new_encoding_note.adoc[]
 
 Synopsis::
-{GCPMM_DESC}
+{YPMMR_DESC}
 
 Mnemonic::
-`{gcpmm} rd, {cs1}`
+`{ypmmr} rd, {cs1}`
 
 Encoding::
-include::wavedrom/gcpmm.adoc[]
+include::wavedrom/ypmmr.adoc[]
 
 Description::
-This instruction is only implemented if any of the pointer masking extensions (Ssnpm, Smnpm, Smmpm, Sspm or Supm) are implemented, otherwise its encoding is _reserved_.
+This instruction is only implemented if {zypmim_ext_name} is implemented, otherwise its encoding is _reserved_.
 +
 Read the capability PMM field (<<section_cap_pmm_field>>) from `{cs1}`, zero-extend, and write the result to `rd`.
 +
