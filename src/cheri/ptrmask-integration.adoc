@@ -177,9 +177,7 @@ If the bounds decoding does change then the output capability is invalidated.
 When the _Current PMM_ is non-zero and the source capability does not have infinite bounds, the PMLEN masked bits of the address may hold metadata, which is protected as follows:
 
 * <<SCADDR>> may replace the masked bits only if the masked bits of the source capability do not yet hold metadata, see <<ptrmask_holds_metadata>>.
-* Otherwise, the output capability is invalidated if the masked bits of the new address differ from those of the original address.
-
-The second rule applies to all instructions which derive a capability with a new address, including <<CADD>>, <<CADDI>>, and <<SCADDR>> when the original masked bits already hold metadata.
+* For all other instructions which derive a capability with a new address, such as <<CADD>> and <<CADDI>>, and for <<SCADDR>> when the masked bits of the source capability already hold metadata, the output capability is invalidated if the masked bits of the new address differ from those of the original address.
 
 <<JALR_CHERI>> never writes metadata, even though it uses the semantics of <<SCADDR>> to set the target address.
 The _Current PMM_ used by <<JALR_CHERI>> is the one for instruction fetch, see <<section_cur_pmm>>, so `mstatus.MPRV` never affects control flow.
@@ -253,7 +251,7 @@ NOTE: Without this rule a capability holding metadata would have an invalid addr
 
 ==== Interaction With Capability Subsets
 
-The definition of <<cap_subset>>, as extended in <<section_pmm_subset>>, is further extended to apply the transformation to both `cap1` and `cap2` before the bounds calculation.
+The definition of <<cap_subset>>, as extended in <<section_pmm_subset>>, is further extended to apply the ignore transformation to both `cap1` and `cap2` before the bounds calculation.
 The masked bits are compared separately by the metadata rule in <<section_pmm_subset>>.
 
 WARNING: Because dynamically changing the number of masked bits changes the interpretation of a capability, software must take the same care when sharing capabilities between address spaces with differing pointer masking settings as it generally must when sharing capabilities between address spaces with different page mappings.
