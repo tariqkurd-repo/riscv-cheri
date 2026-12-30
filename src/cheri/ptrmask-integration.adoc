@@ -13,7 +13,7 @@ Unlike the standard behavior of the pointer masking extensions, the masking is a
 Trap values report the full address including the masked bits, see <<section_ptrmask_tval>>.
 
 The principle is to allow metadata in the pointer masked bits.
-To achieve this the number of masked bits (PMLEN) is recorded in the capability, in a new field called PMM, and the capability is invalidated if the system configuration changes so that PMLEN does not match the recorded value.
+To achieve this the number of masked bits (PMLEN) is recorded in the capability, in a new field called PMM, and the capability cannot be dereferenced if the system configuration changes so that PMLEN does not match the recorded value.
 
 The end result is to give software the ability to add an optional PMLEN metadata field into capabilities.
 
@@ -22,7 +22,7 @@ NOTE: The intention is for this field to be used for revocation schemes which ad
 
 NOTE: Software tagging schemes which need to rewrite the masked bits freely, such as HWASAN, are not supported by this mechanism and will require a separate extension.
 
-NOTE: Using pointer masking to extend the metadata requires it to apply to instruction fetch, so that the metadata is carried through the <<pcc>> by use of JALR and AUIPC.
+NOTE: Using pointer masking to extend the metadata requires it to apply to instruction fetch, so that the metadata is carried through the <<pcc>> by use of JALR and AUIPC in {cheri_cap_mode_name}.
 
 [#section_pmlen_restriction]
 === Restriction on PMLEN
@@ -135,7 +135,7 @@ NOTE: Without this check, <<CBLD>> could be used to build a valid capability fro
 [#section_pmm_auipcc]
 ==== Effect of PMM on <<AUIPC_CHERI>> and the Link Register
 
-<<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>: they copy the capability PMM of <<pcc>> unchanged and do not check or record the _Current PMM_.
+<<AUIPC_CHERI>> and the link register written by jumps derive their capability from <<pcc>>: they copy the capability PMM of <<pcc>> unchanged and do not check or record the _Current PMM_, and follow the metadata rule in <<ptrmask_metadata_protection>>.
 
 NOTE: Because <<AUIPC_CHERI>> does not record the data _Current PMM_, a PC-relative data access made by M-mode while `mstatus.MPRV`=1 may cause a PMM mismatch.
 
@@ -319,9 +319,10 @@ This allows code to be executed from a capability whose masked bits hold metadat
 * If an instruction fetch raises an exception, the trap value CSR (`xtval`) is written with the full address, including the masked bits, see <<section_ptrmask_tval>>.
 * On a trap, the full <<pcc>> address, including the masked bits, is written to <<mepc_y>>, <<sepc_y>> or <<vsepc_y>>, and on entry to Debug Mode it is written to `dpc`.
 
-NOTE: It is theoretically possible for sequential execution, jumps, branches, <<AUIPC_CHERI>> addition and link register recording to cause a carry into the masked bit range, thereby updating the immutable metadata.
- In these cases, either the capability has infinite bounds, and so this is legal behavior, or the resulting capability will be out of bounds, and so cannot be dereferenced with mismatching metadata, or will be invalidated due to being unrepresentable.
- Therefore no additional rule is added to detect this case.
+NOTE: Sequential execution, jumps and branches calculate the new address with a full XLEN-bit addition, so a carry or borrow out of the low XLEN-PMLEN bits would change the masked bits.
+ This only occurs when the transformed address wraps between the top and the bottom of the address space, and a capability with finite bounds cannot include both sides of the wrap.
+ Therefore either <<pcc>> has infinite bounds, and changing the metadata is legal, or the new address is out of bounds and the instruction fetch raises a {cheri_excep_name_pc}, so no additional rule is needed.
+ <<AUIPC_CHERI>> and the link register can produce a representable capability outside the bounds of <<pcc>>, so they follow the metadata rule instead, see <<section_pmm_auipcc>>.
 
 === Added Instructions
 
